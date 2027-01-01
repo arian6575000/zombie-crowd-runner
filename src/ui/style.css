@@ -74,7 +74,7 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.4; cursor: default; }
-button.ghost { background: rgba(255, 255, 255, 0.14); }
+button.ghost { background: rgba(0, 0, 0, 0.5); }
 #hud button { padding: 6px 12px; }
 .shop { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .shop button { font-size: 14px; padding: 10px 14px; }
