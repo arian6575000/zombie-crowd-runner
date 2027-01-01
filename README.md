@@ -24,7 +24,7 @@ Drag left/right (touch or mouse), or use the arrow keys / A and D. `P` or `Esc` 
 ## Testing on a phone
 
 - Add `?fps` to the address to see the frame rate.
-- Add `?stress` to start with 250 soldiers and 300 zombies on screen.
+- Add `?stress` to fill the screen with the most soldiers and zombies it draws.
 
 ## Layout
 

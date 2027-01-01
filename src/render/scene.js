@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { crowdRadius } from '../logic/world.js';
 import { gateLabel, isGoodGate } from '../logic/gates.js';
-import { soldierGeometry, zombieGeometry } from './models.js';
+import { soldierGeometry, zombieGeometry, walkMaterial } from './models.js';
+import { createEnvironment } from './environment.js';
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const MAX_BULLETS = 120;
@@ -22,40 +23,45 @@ export function createScene(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#1b2233');
-  scene.fog = new THREE.Fog('#1b2233', 40, 75);
-  scene.add(new THREE.HemisphereLight('#dfe9ff', '#3a2f28', 2.2));
-  const sun = new THREE.DirectionalLight('#fff2d6', 1.4);
-  sun.position.set(4, 10, 6);
+  scene.background = new THREE.Color('#c98a6b');
+  scene.fog = new THREE.Fog('#c98a6b', 30, 72);
+  scene.add(new THREE.HemisphereLight('#ffe6d0', '#4a4250', 1.9));
+  const sun = new THREE.DirectionalLight('#ffd2a1', 2);
+  sun.position.set(-6, 9, 5);
   scene.add(sun);
 
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
 
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(CONFIG.road.width, 140),
-    new THREE.MeshLambertMaterial({ color: '#4a4f5c' }),
-  );
-  road.rotation.x = -Math.PI / 2;
-  road.position.z = -55;
-  scene.add(road);
+  const environment = createEnvironment(scene);
 
-  // Dashes and side posts scroll to give a sense of speed.
-  const stripes = instanced(
-    new THREE.BoxGeometry(0.12, 0.02, 2),
-    new THREE.MeshBasicMaterial({ color: '#c9ced8' }),
-    30,
+  const soldierLook = walkMaterial({ pace: 12, legSwing: 0.75, armSwing: 0.07 });
+  const zombieLook = walkMaterial({ pace: 7, legSwing: 0.55, armSwing: 0.22 });
+  const bossLook = walkMaterial({ pace: 4, legSwing: 0.45, armSwing: 0.3, tint: '#ff9c8c' });
+
+  // `phase` offsets each character's step so the crowd does not march in unison.
+  const withPhase = (geometry, count) => {
+    const phase = Float32Array.from({ length: count }, (_, i) => i * 2.4);
+    geometry.setAttribute('phase', new THREE.InstancedBufferAttribute(phase, 1));
+    return geometry;
+  };
+  const soldiers = instanced(
+    withPhase(soldierGeometry(), CONFIG.army.maxVisible),
+    soldierLook.material,
+    CONFIG.army.maxVisible,
     scene,
   );
-  const posts = instanced(
-    new THREE.BoxGeometry(0.4, 1.2, 0.4),
-    new THREE.MeshLambertMaterial({ color: '#8a5a3b' }),
-    40,
+  const zombies = instanced(
+    withPhase(zombieGeometry(), CONFIG.wave.maxVisible),
+    zombieLook.material,
+    CONFIG.wave.maxVisible,
     scene,
   );
-
-  const characterMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const soldiers = instanced(soldierGeometry(), characterMaterial, CONFIG.army.maxVisible, scene);
-  const zombies = instanced(zombieGeometry(), characterMaterial, CONFIG.wave.maxVisible, scene);
+  const flashes = instanced(
+    new THREE.SphereGeometry(0.09, 6, 4),
+    new THREE.MeshBasicMaterial({ color: '#fff1a8' }),
+    CONFIG.army.maxVisible,
+    scene,
+  );
 
   const blobGeometry = new THREE.CircleGeometry(0.24, 10).rotateX(-Math.PI / 2);
   const blobMaterial = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false });
@@ -69,7 +75,7 @@ export function createScene(canvas) {
   );
   const puffs = instanced(
     new THREE.BoxGeometry(0.18, 0.18, 0.18),
-    new THREE.MeshBasicMaterial({ color: '#b6ff6a' }),
+    new THREE.MeshBasicMaterial({ color: '#a3261f' }),
     MAX_PUFFS,
     scene,
   );
@@ -79,8 +85,8 @@ export function createScene(canvas) {
   let puffIndex = 0;
   let bulletTimer = 0;
 
-  const boss = new THREE.Mesh(zombieGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, color: '#ff9a9a' }));
-  boss.scale.setScalar(4.5);
+  const boss = instanced(withPhase(zombieGeometry(), 1), bossLook.material, 1, scene);
+  boss.count = 1;
   boss.visible = false;
   scene.add(boss);
 
@@ -120,9 +126,10 @@ export function createScene(canvas) {
   }
 
   const dummy = new THREE.Object3D();
-  function place(mesh, index, x, y, z, ry = 0, tilt = 0) {
+  function place(mesh, index, x, y, z, ry = 0, tilt = 0, scale = 1) {
     dummy.position.set(x, y, z);
     dummy.rotation.set(tilt, ry, 0);
+    dummy.scale.setScalar(scale);
     dummy.updateMatrix();
     mesh.setMatrixAt(index, dummy.matrix);
   }
@@ -137,8 +144,8 @@ export function createScene(canvas) {
     camera.aspect = w / h;
     // Portrait screens need the camera further back to keep the road in view.
     const far = camera.aspect < 0.8 ? Math.min(1.7, 0.8 / camera.aspect) : 1;
-    camera.position.set(0, 7.5 * far, 8.5 * far);
-    camera.lookAt(0, 0, -7);
+    camera.position.set(0, 5.6 * far, 6.8 * far);
+    camera.lookAt(0, 0.4, -6);
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -151,7 +158,7 @@ export function createScene(canvas) {
       for (let i = 0; i < amount; i++) {
         Object.assign(puffPool[puffIndex++ % MAX_PUFFS], {
           x,
-          y: 0.5,
+          y: 0.8,
           z,
           vx: (Math.random() - 0.5) * 5,
           vy: 2 + Math.random() * 3,
@@ -167,7 +174,7 @@ export function createScene(canvas) {
 
     // Screen position above the crowd, for the army counter.
     armyAnchor(world) {
-      projected.set(world.x, 1.6, 0).project(camera);
+      projected.set(world.x, 2, 0).project(camera);
       return {
         x: ((projected.x + 1) / 2) * window.innerWidth,
         y: ((1 - projected.y) / 2) * window.innerHeight,
@@ -175,15 +182,8 @@ export function createScene(canvas) {
     },
 
     render(world, dt, time) {
-      const scroll = world.distance % 4;
-      for (let i = 0; i < 30; i++) place(stripes, i, 0, 0.01, 6 - i * 4 + scroll);
-      finish(stripes, 30);
-      const postScroll = world.distance % 6;
-      for (let i = 0; i < 40; i++) {
-        const side = i % 2 ? 1 : -1;
-        place(posts, i, side * (CONFIG.road.width / 2 + 0.4), 0.6, 8 - Math.floor(i / 2) * 6 + postScroll);
-      }
-      finish(posts, 40);
+      environment.update(world.distance);
+      for (const look of [soldierLook, zombieLook, bossLook]) look.uniforms.time.value = time;
 
       let blobCount = 0;
       const visible = Math.min(world.army, CONFIG.army.maxVisible);
@@ -192,24 +192,38 @@ export function createScene(canvas) {
         const r = visible === 1 ? 0 : radius * Math.sqrt((i + 0.5) / visible);
         const x = world.x + r * Math.cos(i * GOLDEN);
         const z = r * Math.sin(i * GOLDEN);
-        place(soldiers, i, x, Math.abs(Math.sin(time * 11 + i)) * 0.09, z);
+        const step = Math.abs(Math.sin(time * 12 + i * 2.4));
+        place(soldiers, i, x, step * 0.05, z, 0, -0.08, 1.15);
         place(blobs, blobCount++, x, 0.02, z);
       }
+      // Muzzle flashes flicker across the crowd while it is shooting.
+      let flashCount = 0;
+      if (world.fireTarget) {
+        for (let i = Math.floor(time * 30) % 5; i < visible; i += 5) {
+          const r = visible === 1 ? 0 : radius * Math.sqrt((i + 0.5) / visible);
+          place(flashes, flashCount++, world.x + r * Math.cos(i * GOLDEN) + 0.05, 0.74, r * Math.sin(i * GOLDEN) - 0.92);
+        }
+      }
+      finish(flashes, flashCount);
       finish(soldiers, visible);
 
       const drawn = Math.min(world.zombies.length, CONFIG.wave.maxVisible);
       for (let i = 0; i < drawn; i++) {
         const zombie = world.zombies[i];
-        const bob = Math.abs(Math.sin(time * 7 + zombie.phase)) * 0.08;
-        place(zombies, i, zombie.x, bob, zombie.z, 0, 0.18);
+        const sway = Math.sin(time * 4 + zombie.phase) * 0.18;
+        zombies.geometry.attributes.phase.array[i] = zombie.phase;
+        const bob = Math.abs(Math.sin(time * 7 + zombie.phase)) * 0.05;
+        place(zombies, i, zombie.x, bob, zombie.z, sway, 0.06, 1.2);
         place(blobs, blobCount++, zombie.x, 0.02, zombie.z);
       }
+      zombies.geometry.attributes.phase.needsUpdate = true;
       finish(zombies, drawn);
       finish(blobs, blobCount);
 
       boss.visible = !!world.boss;
       if (world.boss) {
-        boss.position.set(world.boss.x, Math.abs(Math.sin(time * 4)) * 0.2, world.boss.z);
+        place(boss, 0, world.boss.x, Math.abs(Math.sin(time * 4)) * 0.15, world.boss.z, 0, 0.05, 3.4);
+        boss.instanceMatrix.needsUpdate = true;
       }
 
       let panel = 0;
@@ -246,7 +260,7 @@ export function createScene(canvas) {
         b.life -= dt;
         b.x += b.vx * dt;
         b.z += b.vz * dt;
-        place(bullets, count++, b.x, 0.45, b.z, Math.atan2(b.vx, b.vz));
+        place(bullets, count++, b.x, 0.72, b.z, Math.atan2(b.vx, b.vz));
       }
       finish(bullets, count);
 

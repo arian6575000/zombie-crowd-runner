@@ -1,4 +1,5 @@
 import './ui/style.css';
+import { CONFIG } from './config.js';
 import { createWorld, step, score } from './logic/world.js';
 import { createScene } from './render/scene.js';
 import { createHud } from './ui/hud.js';
@@ -58,10 +59,10 @@ function showMenu() {
 
 // ?stress keeps the screen full to check frame rate on a real phone.
 function addStressLoad(target) {
-  target.army = Math.max(target.army, 250);
-  target.expected = 250;
+  target.army = Math.max(target.army, CONFIG.army.maxVisible);
+  target.expected = CONFIG.army.maxVisible;
   target.damage = 0.02;
-  while (target.zombies.length < 300) {
+  while (target.zombies.length < CONFIG.wave.maxVisible) {
     target.zombies.push({
       x: (Math.random() - 0.5) * 9,
       z: -15 - Math.random() * 50,
