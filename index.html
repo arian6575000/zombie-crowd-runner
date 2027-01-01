@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b2233" />
+    <title>Zombie Crowd Runner</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧟</text></svg>" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="flash"></div>
+
+    <div id="hud" hidden>
+      <span class="chip" id="distance">0 m</span>
+      <span class="chip" id="coins">🪙 0</span>
+      <span class="spacer"></span>
+      <button class="ghost" id="mute" aria-label="Sound on or off">🔊</button>
+      <button class="ghost" id="pause" aria-label="Pause">⏸</button>
+    </div>
+    <div id="army" hidden><span id="army-count">1</span></div>
+    <div id="boss-bar" hidden><div id="boss-hp"></div></div>
+
+    <div class="screen" id="menu">
+      <h1>🧟 Zombie Crowd Runner</h1>
+      <p>Drag or use ← → to pick the best gate. Shoot + gates to raise them.</p>
+      <p>Best: <b id="best">0</b> · Coins: <b id="coins-total">0</b></p>
+      <button id="play">Play</button>
+      <div class="shop">
+        <button class="ghost" id="buy-damage">Damage Lv <span id="level-damage">0</span> · 🪙 <span id="cost-damage"></span></button>
+        <button class="ghost" id="buy-start">Start army Lv <span id="level-start">0</span> · 🪙 <span id="cost-start"></span></button>
+      </div>
+    </div>
+
+    <div class="screen" id="paused" hidden>
+      <h1>Paused</h1>
+      <button id="resume">Resume</button>
+    </div>
+
+    <div class="screen" id="gameover" hidden>
+      <h1>Game Over</h1>
+      <p>Score: <b id="final-score">0</b> · Best: <b id="final-best">0</b></p>
+      <p id="final-detail"></p>
+      <button id="restart">Play again</button>
+      <button class="ghost" id="home">Menu</button>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
